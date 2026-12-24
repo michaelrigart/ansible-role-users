@@ -26,8 +26,8 @@ stay the same.
   1. `tests/run.sh` passes in `ubuntu:24.04` and `debian:13` containers. It runs the role twice,
      checks the resulting users, groups and keys, and requires the second run to change nothing.
   2. `ansible-playbook -i tests/inventory tests/test.yml --syntax-check` and
-     `ansible-lint --strict` pass, and neither the syntax check nor the role run prints an Ansible
-     deprecation warning.
+     `ansible-lint --strict` pass, and neither they nor the role run print an Ansible deprecation
+     warning.
   3. A GitHub Actions workflow runs 1 and 2 on every PR, and it is green on this change's PR.
 - **May touch.** Only the repository `michaelrigart/ansible-role-users`: `tasks/`, `meta/`,
   `tests/`, `README.md`, `.github/workflows/`, `docs/superpowers/` and, only for a false positive,
@@ -75,11 +75,15 @@ Checked on 2026-12-24 with ansible-core 2.21.3:
 |---|---|---|
 | `group`, `user` | `ansible.builtin.group`, `ansible.builtin.user` | full module names |
 | `authorized_key` | `ansible.posix.authorized_key` | the module moved to that collection |
-| `with_items: X` | `loop: X \| flatten(levels=1)` | `with_items` flattens one level and `loop` does not, so lists of lists keep working |
 | `when: item.createhomedir and item.upload_key` | both conditions with `\| bool` | accepts quoted `"yes"` and `"no"` |
 | the loop prints the user entry | `loop_control.label` with the username | keeps the password hash out of normal output |
 | `createhome`, `remove: yes` | `create_home`, `remove: true` | current names and booleans |
 | `item.uid if item.uid` | `item.uid` | the task that creates the user's group already fails without a uid |
+
+`with_items` stays. It is not deprecated and `ansible-lint` accepts it. It also accepts a single
+name and lists of lists, and `loop` does neither. The usual replacement, `loop` with `flatten`,
+is dangerous here: it splits `users_deleted: alice` into letters, so the role would delete accounts
+named `a`, `l`, `i`, `c` and `e` with their home directories.
 
 The key lookup keeps its path, `../files/<username>.pub`. Besides the role's `files/` directory it
 finds keys in a few places next to the playbook, and a tidier path would drop some of them.
@@ -107,10 +111,11 @@ the error message.
 | Case | Expected |
 |---|---|
 | User with `createhomedir: "yes"` and `upload_key: "yes"`, quoted | right uid, group, extra group, shell, name and password hash; home directory; key in `authorized_keys` |
-| User with `createhomedir: "no"` and `upload_key: "no"`, quoted | user exists; no home directory; no key looked up |
-| One of the users sits in a nested list | created like the other |
+| User with `createhomedir: true` and `upload_key: false`, no key file | user and home directory exist; no key looked up or installed |
+| User with `createhomedir: "no"` and `upload_key: "yes"`, quoted, no key file | user exists; no home directory; no key looked up or installed |
+| One of the users sits in a nested list | created like the others |
 | Existing user in `users_deleted` | user, home directory and group are gone |
-| Existing group in `users_groups_deleted` | group is gone |
+| Existing group in `users_groups_deleted`, given as a plain string | group is gone |
 | Second run | `changed=0` |
 | Output of both runs | no password hash and no `DEPRECATION WARNING` |
 
@@ -118,8 +123,8 @@ the error message.
 
 `.github/workflows/ci.yml` runs on `pull_request` with read-only permissions and has two jobs:
 
-- **Lint:** installs the pins, runs the syntax check, fails on `DEPRECATION WARNING` in its output,
-  and runs `ansible-lint --strict`.
+- **Lint:** installs the pins, runs the syntax check and `ansible-lint --strict`, and fails when
+  either prints `DEPRECATION WARNING`.
 - **Role:** runs the `docker run` command above once for each image.
 
 A Python warning from the `cryptography` package (DSA) can appear in the output. It comes from
@@ -141,13 +146,13 @@ installed, `true`/`false` in the examples, the test command and these changes:
 - **Molecule:** another dependency for what one short script does.
 - **A symlink to the role under `tests/roles/`:** `ansible-lint` follows it in circles and crashes
   when it is given the directory.
-- **Keeping `with_items`:** it still works and lint accepts it, but the current documentation
-  recommends `loop`.
+- **`loop` instead of `with_items`:** see Tasks. An exact equivalent exists,
+  `[X] | flatten(levels=2, skip_nulls=false)`, but it is harder to read and gains nothing.
 - **`defaults/main.yml`, an argument spec, optional fields, publishing to Galaxy:** outside the
   goal.
 
 ## Risks
 
 - **A server configuration relies on something this change drops.** The variables stay the same,
-  the tests cover nested lists and quoted booleans, and the README names each change.
+  the tests cover nested lists, a single name and quoted booleans, and the README names each change.
 - **A sample user ends up on a real machine.** `tests/run.sh` refuses to run outside a container.
