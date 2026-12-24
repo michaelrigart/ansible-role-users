@@ -90,7 +90,7 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
   - "'test-nokey' in ansible_facts.getent_passwd"
   - "'test-nokey' not in ansible_facts.getent_group['users'][2].split(',')"
   - ansible_facts.getent_shadow['test-nokey'][0] == '!'
-  - "'test-nohome' in ansible_facts.getent_passwd"
+  - ansible_facts.getent_shadow['test-nohome'][0] == users_available[2].password
   - "'test-gone' not in ansible_facts.getent_passwd"
   - "'test-gone' not in ansible_facts.getent_group"
   - "'test-orphan' not in ansible_facts.getent_group"
@@ -106,8 +106,9 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
   2. Install `python3-venv` with apt, create a virtual environment and
      `pip install -c tests/requirements.txt ansible`.
   3. Create the group `test-oldteam`, the user `test-gone` with a home directory, the group
-     `test-orphan` without a user, and the user `test-nokey` with uid 4002, no home directory and the
-     extra group `users`. `test-orphan` proves the task that removes the groups of deleted users:
+     `test-orphan` without a user, the user `test-nokey` with uid 4002, no home directory and the
+     extra group `users`, and the user `test-nohome` with uid 4003 and no home directory, whose
+     password the role must replace. `test-orphan` proves the task that removes the groups of deleted users:
      deleting `test-gone` also deletes its own group.
   4. Move `/.dockerenv` away and run the playbook three times: as it is; with
      `--start-at-task '*[Cc]reate groups for users'`, which reaches play 2; and with that option plus
@@ -116,7 +117,7 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
      must not exist. Move the file back.
   5. Run the playbook twice with `-i tests/inventory -c local`, showing and logging stdout and stderr
      together. Both runs must succeed and the second must report `changed=0`. In the first log, the
-     play `Run the role without variables` must have no `changed:` line.
+     play `Run the role without variables` must show the role's first task and no `changed:` line.
   6. Fail when either log contains `DEPRECATION WARNING` or `$6$`.
   7. Added during the run: create `test-single`, run the playbook with `-e users_deleted=test-single`
      and require that the account is gone. Run it with a user whose uid is blank and require that it

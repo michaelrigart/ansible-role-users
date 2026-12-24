@@ -92,7 +92,7 @@
           - "'test-nokey' in ansible_facts.getent_passwd"
           - "'test-nokey' not in ansible_facts.getent_group['users'][2].split(',')"
           - ansible_facts.getent_shadow['test-nokey'][0] == '!'
-          - "'test-nohome' in ansible_facts.getent_passwd"
+          - ansible_facts.getent_shadow['test-nohome'][0] == sample_password
           - "'test-gone' not in ansible_facts.getent_passwd"
           - "'test-gone' not in ansible_facts.getent_group"
           - "'test-orphan' not in ansible_facts.getent_group"
