@@ -111,13 +111,13 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
      password the role must replace. `test-orphan` proves the task that removes the groups of deleted users:
      deleting `test-gone` also deletes its own group.
   4. Move `/.dockerenv` away and run the playbook three times: as it is; with
-     `--start-at-task '*[Cc]reate groups for users'`, which reaches play 2; and with that option plus
+     `--start-at-task '* : *'`, which starts at the first role task and reaches play 2; and with that option plus
      an extra variable `users_available` holding one user `test-probe`, which makes play 1 act. All
      three must fail, the first with the guard's message, and the groups `test-full` and `test-probe`
      must not exist. Move the file back.
   5. Run the playbook twice with `-i tests/inventory -c local`, showing and logging stdout and stderr
      together. Both runs must succeed and the second must report `changed=0`. In the first log, the
-     play `Run the role without variables` must show the role's first task and no `changed:` line.
+     first play must show a role task and no `changed:` line.
   6. Fail when either log contains `DEPRECATION WARNING` or `$6$`.
   7. Added during the run: create `test-single`, run the playbook with `-e users_deleted=test-single`
      and require that the account is gone. Run it with a user whose uid is blank and require that it

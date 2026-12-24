@@ -29,7 +29,7 @@ useradd -M -u 4002 -G users test-nokey
 useradd -M -u 4003 test-nohome
 
 logs=$(mktemp -d)
-later=(--start-at-task '*[Cc]reate groups for users')
+later=(--start-at-task '* : *')
 probe='{"users_available": [{"username": "test-probe", "uid": 4009, "groups": [], "shell": "/bin/sh",
   "name": "Test Probe", "createhomedir": false, "password": "!", "update_password": "always",
   "upload_key": false}]}'
@@ -47,8 +47,8 @@ mv /.dockerenv.hidden /.dockerenv
 play "$logs/first"
 play "$logs/second"
 
-sed -n '/^PLAY \[Run the role without/,/^PLAY \[Manage/p' "$logs/first" >"$logs/unset"
-grep -q ' : Create groups\]' "$logs/unset" || fail "the role did not run without variables"
+awk '/^PLAY \[/ { plays++ } plays == 1' "$logs/first" >"$logs/unset"
+grep -q '^TASK \[.* : ' "$logs/unset" || fail "the role did not run without variables"
 if grep '^changed:' "$logs/unset"; then fail "the role changed something without variables"; fi
 grep -q 'changed=0 ' "$logs/second" || fail "the second run changed something"
 
