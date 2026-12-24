@@ -100,10 +100,12 @@ the error message.
 ### Tests
 
 - **`tests/test.yml`** loads the role from its own checkout with
-  `role: "{{ playbook_dir | dirname }}"`, sets the sample data and asserts the results.
-- **`tests/run.sh`** runs as root inside a container. It installs Ansible in a virtual environment,
-  creates the user and group that the role must remove, runs the playbook twice and checks the
-  output. The checkout is mounted read-only, and CI and a developer use the same command:
+  `role: "{{ playbook_dir | dirname }}"`, sets the sample data and asserts the results. Before the
+  role starts, it stops unless the target has `/.dockerenv`, the file Docker puts in each container.
+- **`tests/run.sh`** runs as root inside a container and makes the same check first. It installs
+  Ansible in a virtual environment, creates the user and group that the role must remove, runs the
+  playbook twice and checks the output. The checkout is mounted read-only, and CI and a developer
+  use the same command:
   `docker run --rm -v "$PWD":/role:ro debian:13 bash /role/tests/run.sh`.
 - **`tests/requirements.txt`** holds the two Python pins, for both the lint job and `run.sh`.
 - **`tests/files/`** holds a sample public key. Its private key is thrown away.
@@ -117,6 +119,7 @@ the error message.
 | Existing user in `users_deleted` | user, home directory and group are gone |
 | Existing group in `users_groups_deleted`, given as a plain string | group is gone |
 | Second run | `changed=0` |
+| Playbook started where `/.dockerenv` is missing | stops before the role changes anything |
 | Output of both runs | no password hash and no `DEPRECATION WARNING` |
 
 ### CI
@@ -155,4 +158,5 @@ installed, `true`/`false` in the examples, the test command and these changes:
 
 - **A server configuration relies on something this change drops.** The variables stay the same,
   the tests cover nested lists, a single name and quoted booleans, and the README names each change.
-- **A sample user ends up on a real machine.** `tests/run.sh` refuses to run outside a container.
+- **The test creates or deletes accounts on a real machine.** The playbook and `tests/run.sh` each
+  refuse to run outside a container, and every sample name starts with `test-`.
