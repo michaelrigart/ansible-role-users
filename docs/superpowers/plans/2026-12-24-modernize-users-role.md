@@ -47,8 +47,9 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
 
 - [ ] **Step 1: Write `tests/requirements.txt`** with `ansible==14.2.0` and `ansible-lint==26.11.1`.
 
-- [ ] **Step 2: Create `tests/files/test-full.pub`** with `ssh-keygen -t ed25519 -C test-full` in
-  `$TMPDIR`. Copy only the public key.
+- [ ] **Step 2: Create `tests/files/test-full.pub`.** Run
+  `ssh-keygen -q -t ed25519 -N '' -C test-full -f "$TMPDIR/test-full"`, copy
+  `$TMPDIR/test-full.pub` and delete both files in `$TMPDIR`.
 
 - [ ] **Step 3: Write `tests/test.yml`** with two plays on `hosts: all`, `become: true`, both loading
   `role: "{{ playbook_dir | dirname }}"`.
@@ -59,7 +60,7 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
   |---|---|
   | `users_groups_available` | `test-team`, gid 4000 |
   | `users_available` | a nested list that holds `test-full`, then `test-nokey` and `test-nohome` |
-  | `users_deleted` | `[test-gone]` |
+  | `users_deleted` | `[test-gone, test-orphan]` |
   | `users_groups_deleted` | `test-oldteam`, a plain string |
 
   | User | uid | groups | createhomedir | upload_key | update_password |
@@ -71,9 +72,11 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
   All three have shell `/bin/bash`, a `name` such as `Test Full`, and a SHA-512 hash of a throwaway
   word as `password`.
 
-  Both plays share one guard, a `pre_tasks` pair in play 1, which runs first: `stat` on
-  `/.dockerenv`, then `assert` that it exists, with `fail_msg: This playbook creates and deletes
-  accounts and only runs in a container.`
+  The guard is a `pre_tasks` pair in play 1, which runs first: `stat` on `/.dockerenv`, registered as
+  `docker_marker`, then `assert` that it exists, with `fail_msg: This playbook creates and deletes
+  accounts and only runs in a container.` In play 2 the role also has
+  `when: docker_marker.stat.exists`, so skipping the guard with `--start-at-task` leaves the variable
+  undefined and the first task fails.
 
   `post_tasks` of play 2 read `passwd`, `group` and `shadow` with `getent`, `stat` the paths and
   `slurp` the key file, then assert:
@@ -90,6 +93,7 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
   - "'test-nohome' in ansible_facts.getent_passwd"
   - "'test-gone' not in ansible_facts.getent_passwd"
   - "'test-gone' not in ansible_facts.getent_group"
+  - "'test-orphan' not in ansible_facts.getent_group"
   - "'test-oldteam' not in ansible_facts.getent_group"
   ```
 
@@ -100,12 +104,16 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
   1. Exit 1 with a message on stderr when `/.dockerenv` is missing.
   2. Install `python3-venv` with apt, create a virtual environment and
      `pip install -c tests/requirements.txt ansible`.
-  3. Create the group `test-oldteam`, the user `test-gone` with a home directory, and the user
-     `test-nokey` with uid 4002, no home directory and the extra group `users`.
-  4. Move `/.dockerenv` away and run the playbook. It must fail with the guard's message and
-     `test-full` must not exist. Move the file back.
-  5. Run the playbook twice with `-i tests/inventory -c local`, showing and logging the output. Both
-     runs must succeed and the second must report `changed=0`.
+  3. Create the group `test-oldteam`, the user `test-gone` with a home directory, the group
+     `test-orphan` without a user, and the user `test-nokey` with uid 4002, no home directory and the
+     extra group `users`. `test-orphan` proves the task that removes the groups of deleted users:
+     deleting `test-gone` also deletes its own group.
+  4. Move `/.dockerenv` away and run the playbook, once as it is and once with
+     `--start-at-task '*Create groups for users'`. Both must fail, the first with the guard's message,
+     and the group `test-full` must not exist. Move the file back.
+  5. Run the playbook twice with `-i tests/inventory -c local`, showing and logging stdout and stderr
+     together. Both runs must succeed and the second must report `changed=0`. In the first log, the
+     play `Run the role without variables` must have no `changed:` line.
   6. Fail when either log contains `DEPRECATION WARNING` or `$6$`.
 
 - [ ] **Step 5: See it fail on the old tasks.** Run it in both images, at the same time:
@@ -122,8 +130,10 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
 
 - [ ] **Step 8: Check that each test can fail.** One at a time, undo and restore: the
   `item.upload_key` condition (`test-nokey` asks for a missing key file), the `item.createhomedir`
-  condition (`test-nohome` does), a `label` (the hash check fails) and the guard in `test.yml`
-  (step 4.4 fails). One image is enough.
+  condition (`test-nohome` does), a `label` (the hash check fails), the task `Remove groups for
+  users` (`test-orphan` stays), the guard's `assert` and the role's `when` (step 4.4 fails). Also add
+  a task that uses the old fact variable `ansible_hostname`: the deprecation check must fail. One
+  image is enough.
 
 - [ ] **Step 9: Commit** as `Use current Ansible syntax and test the role in containers`.
 
@@ -154,9 +164,9 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
   `ubuntu-24.04`.
   - Job `lint`: `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`,
     `actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0` with Python `3.13`,
-    `pip install -r tests/requirements.txt`, the syntax check and `ansible-lint --strict`, both
-    through `tee` into `$RUNNER_TEMP`, then a step that fails when either log has
-    `DEPRECATION WARNING`.
+    `pip install -r tests/requirements.txt`, the syntax check and `ansible-lint --strict`, both with
+    `2>&1 | tee` into a log in `$RUNNER_TEMP`, because Ansible warns on stderr, then a step that fails
+    when either log has `DEPRECATION WARNING`.
   - Job `role`: matrix over `ubuntu:24.04` and `debian:13` with `fail-fast: false`, the same checkout,
     then `docker run --rm -v "$PWD":/role:ro "${{ matrix.image }}" bash /role/tests/run.sh`.
 - [ ] **Step 2: Update `README.md`:** a requirements section (Ubuntu 24.04, Debian 13, ansible-core
