@@ -1,6 +1,6 @@
 # Modernize the users role
 
-**Status:** In progress
+**Status:** Implemented in the pull request of branch `feat/modernize`
 **Sign-off:** Michael, 2026-12-24, in the line's pane: "I follow your recommendations", in answer to
 "Do you sign this spec as written?"
 **Size:** about 150 lines of non-test code (`tasks/main.yml`, `meta/main.yml`, one workflow),
@@ -95,8 +95,8 @@ the error message.
 ### Metadata
 
 `meta/main.yml`: `role_name: users`, so the name no longer depends on the checkout's directory;
-`min_ansible_version: "2.21"`; platforms Ubuntu `noble` and Debian `trixie`; `categories` becomes
-`galaxy_tags`.
+`namespace: michaelrigart`, which `ansible-lint` requires; `min_ansible_version: "2.21"`; platforms
+Ubuntu `noble` and Debian `trixie`; `categories` becomes `galaxy_tags`.
 
 ### Tests
 
@@ -117,7 +117,7 @@ the error message.
 | User with `createhomedir: true` and `upload_key: false`, no key file | user and home directory exist; no key looked up or installed |
 | User with `createhomedir: "no"` and `upload_key: "yes"`, quoted, no key file | user exists; no home directory; no key looked up or installed |
 | One of the users sits in a nested list | created like the others |
-| Existing user in `users_deleted` | user, home directory and group are gone |
+| Existing user in `users_deleted`, given as a list and as a plain string | user, home directory and group are gone |
 | Existing group in `users_groups_deleted`, given as a plain string | group is gone |
 | Second run | `changed=0` |
 | Playbook started where `/.dockerenv` is missing | stops before the role changes anything |

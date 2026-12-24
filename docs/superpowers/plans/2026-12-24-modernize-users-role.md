@@ -1,6 +1,6 @@
 # Modernize the users role: implementation plan
 
-**Status:** In progress
+**Status:** Implemented. Do not run this plan again.
 
 **Goal:** Current Ansible syntax for the role, a container test that proves it still works, and CI
 that runs both on every PR.
@@ -45,13 +45,13 @@ Inputs the spec implies but does not list as test cases. Each has its check in T
 **Produces:** `docker run --rm -v "$PWD":/role:ro <image> bash /role/tests/run.sh`, which exits 0
 only when every check passes; `tests/requirements.txt` with both Python pins.
 
-- [ ] **Step 1: Write `tests/requirements.txt`** with `ansible==14.2.0` and `ansible-lint==26.11.1`.
+- [x] **Step 1: Write `tests/requirements.txt`** with `ansible==14.2.0` and `ansible-lint==26.11.1`.
 
-- [ ] **Step 2: Create `tests/files/test-full.pub`.** Run
+- [x] **Step 2: Create `tests/files/test-full.pub`.** Run
   `ssh-keygen -q -t ed25519 -N '' -C test-full -f "$TMPDIR/test-full"`, copy
   `$TMPDIR/test-full.pub` and delete both files in `$TMPDIR`.
 
-- [ ] **Step 3: Write `tests/test.yml`** with two plays on `hosts: all`, `become: true`, both loading
+- [x] **Step 3: Write `tests/test.yml`** with two plays on `hosts: all`, `become: true`, both loading
   `role: "{{ playbook_dir | dirname }}"`.
 
   Play 1, `Run the role without variables`, sets none. Play 2, `Manage sample users and groups`:
@@ -100,7 +100,7 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
   and, from `stat`: `/home/test-full` and `/home/test-nokey` exist;
   `/home/test-nokey/.ssh/authorized_keys`, `/home/test-nohome` and `/home/test-gone` do not.
 
-- [ ] **Step 4: Write `tests/run.sh`** (`bash`, `set -euo pipefail`). In this order:
+- [x] **Step 4: Write `tests/run.sh`** (`bash`, `set -euo pipefail`). In this order:
   1. Exit 1 with a message on stderr when `/.dockerenv` is missing, then change to the directory
      above the script's own, because a container starts in `/`.
   2. Install `python3-venv` with apt, create a virtual environment and
@@ -118,27 +118,29 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
      together. Both runs must succeed and the second must report `changed=0`. In the first log, the
      play `Run the role without variables` must have no `changed:` line.
   6. Fail when either log contains `DEPRECATION WARNING` or `$6$`.
+  7. Added during the run: create `test-single`, run the playbook with `-e users_deleted=test-single`
+     and require that the account is gone.
 
-- [ ] **Step 5: See it fail on the old tasks.** Run it in both images, at the same time:
+- [x] **Step 5: See it fail on the old tasks.** Run it in both images, at the same time:
   `docker run --rm -v "$PWD":/role:ro debian:13 bash /role/tests/run.sh`, and `ubuntu:24.04`.
   Expected: exit 1 at `set authorized_keys for users` with `Conditionals must have a boolean result`.
 
-- [ ] **Step 6: Update `tasks/main.yml`** as the spec's Tasks table says. Task names start with a
+- [x] **Step 6: Update `tasks/main.yml`** as the spec's Tasks table says. Task names start with a
   capital. The three tasks that loop over `users_available` get
   `loop_control: label: '{{ item.username }}'`. The key task's `when` becomes a list of
   `item.createhomedir | bool` and `item.upload_key | bool`. The lookup becomes
   `lookup("ansible.builtin.file", "../files/" + item.username + ".pub")`.
 
-- [ ] **Step 7: Run both images again.** Expected: exit 0 in both.
+- [x] **Step 7: Run both images again.** Expected: exit 0 in both.
 
-- [ ] **Step 8: Check that each test can fail.** One at a time, undo and restore: the
+- [x] **Step 8: Check that each test can fail.** One at a time, undo and restore: the
   `item.upload_key` condition (`test-nokey` asks for a missing key file), the `item.createhomedir`
   condition (`test-nohome` does), a `label` (the hash check fails), the task `Remove groups for
   users` (`test-orphan` stays), the guard's `assert` and the role's `when` in each play (step 4.4
   fails). Also add a task that uses the old fact variable `ansible_hostname`: the deprecation check
   must fail. One image is enough.
 
-- [ ] **Step 9: Commit** as `Use current Ansible syntax and test the role in containers`.
+- [x] **Step 9: Commit** as `Use current Ansible syntax and test the role in containers`.
 
 ## Task 2: Metadata and a clean lint
 
@@ -146,15 +148,15 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
 
 **Files:** modify `meta/main.yml`; fix what lint reports in the files of Task 1.
 
-- [ ] **Step 1: See lint fail.** With the pins from `tests/requirements.txt`, run
+- [x] **Step 1: See lint fail.** With the pins from `tests/requirements.txt`, run
   `ansible-lint --strict`. Expected: `role-name` and `yaml[empty-lines]` on the metadata.
-- [ ] **Step 2: Update `meta/main.yml`:** `role_name: users`, `min_ansible_version: "2.21"`, platforms
+- [x] **Step 2: Update `meta/main.yml`:** `role_name: users`, `min_ansible_version: "2.21"`, platforms
   Ubuntu `noble` and Debian `trixie`, `galaxy_tags: [system]` in place of `categories`, no blank line
   at the end. Author, description, company, license and dependencies stay.
-- [ ] **Step 3: Run** `ansible-lint --strict` and
+- [x] **Step 3: Run** `ansible-lint --strict` and
   `ansible-playbook -i tests/inventory tests/test.yml --syntax-check`. Expected: both exit 0 and
   neither prints `DEPRECATION WARNING`.
-- [ ] **Step 4: Commit** as `Update the role metadata`.
+- [x] **Step 4: Commit** as `Update the role metadata`.
 
 ## Task 3: Workflow and README
 
@@ -162,7 +164,7 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
 
 **Files:** create `.github/workflows/ci.yml`; modify `README.md`.
 
-- [ ] **Step 1: Write `.github/workflows/ci.yml`:** `on: pull_request`, `permissions: contents: read`,
+- [x] **Step 1: Write `.github/workflows/ci.yml`:** `on: pull_request`, `permissions: contents: read`,
   `defaults.run.shell: bash` (so a failing command in a pipe fails the step), both jobs on
   `ubuntu-24.04`.
   - Job `lint`: `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`,
@@ -172,12 +174,12 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
     when either log has `DEPRECATION WARNING`.
   - Job `role`: matrix over `ubuntu:24.04` and `debian:13` with `fail-fast: false`, the same checkout,
     then `docker run --rm -v "$PWD":/role:ro "${{ matrix.image }}" bash /role/tests/run.sh`.
-- [ ] **Step 2: Update `README.md`:** a requirements section (Ubuntu 24.04, Debian 13, ansible-core
+- [x] **Step 2: Update `README.md`:** a requirements section (Ubuntu 24.04, Debian 13, ansible-core
   2.21, `ansible.posix` and how to install it), `true` / `false` in the variable list and the text,
   the five changes from the spec, and the test command.
-- [ ] **Step 3: Run lint again** (it also checks the workflow), then run the workflow's shell commands
+- [x] **Step 3: Run lint again** (it also checks the workflow), then run the workflow's shell commands
   locally as written, with `RUNNER_TEMP` set. Expected: all exit 0.
-- [ ] **Step 4: Commit** as `Run lint and the role test on every PR`.
+- [x] **Step 4: Commit** as `Run lint and the role test on every PR`.
 
 ## Finish
 
