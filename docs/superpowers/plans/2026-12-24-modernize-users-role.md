@@ -119,7 +119,8 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
      play `Run the role without variables` must have no `changed:` line.
   6. Fail when either log contains `DEPRECATION WARNING` or `$6$`.
   7. Added during the run: create `test-single`, run the playbook with `-e users_deleted=test-single`
-     and require that the account is gone.
+     and require that the account is gone. Run it with a user whose uid is blank and require that it
+     stops without creating the user.
 
 - [x] **Step 5: See it fail on the old tasks.** Run it in both images, at the same time:
   `docker run --rm -v "$PWD":/role:ro debian:13 bash /role/tests/run.sh`, and `ubuntu:24.04`.

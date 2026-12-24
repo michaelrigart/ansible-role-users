@@ -55,6 +55,9 @@ useradd -m test-single
 play "$logs/single" -e users_deleted=test-single
 if getent passwd test-single; then fail "a single name in users_deleted was not removed"; fi
 
+if play "$logs/blank" -e "${probe/4009/null}"; then fail "a blank uid was accepted"; fi
+if getent passwd test-probe; then fail "a user with a blank uid was created"; fi
+
 if grep -F 'DEPRECATION WARNING' "$logs/first" "$logs/second"; then fail "deprecation warning"; fi
 if grep -qF "\$6\$" "$logs/first" "$logs/second"; then fail "a password hash is in the output"; fi
 

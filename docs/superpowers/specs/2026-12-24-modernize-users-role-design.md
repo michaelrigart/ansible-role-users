@@ -168,9 +168,10 @@ installed, `true`/`false` in the examples, the test command and these changes:
 
 ## Decisions made without you
 
-1. **The uid expression stays as it was** (Tasks). The signed spec replaced `item.uid if item.uid` with
-   `item.uid`, because creating the user's group already fails without a uid. That is true for a
-   missing or empty-string uid, but not for a blank `uid:`: the final review found, and a container
-   run confirmed, that the new form then creates the account with uid 1000. Options: keep the old
-   expression, or name the new behaviour in the README. Kept, because it preserves behaviour and
-   uids stay the same on every server. To reverse: write `uid: '{{ item.uid }}'` and drop its test.
+1. **The uid expression stays as it was** (Tasks). The signed spec replaced `item.uid if item.uid`
+   with `item.uid`, because creating the user's group already fails without a uid. That is true for
+   a missing or empty-string uid, but not for a blank `uid:`: the final review found, and a
+   container run confirmed, that the new form then creates the account with uid 1000. Options: keep
+   the old expression, or name the new behaviour in the README. Kept, because it preserves behaviour
+   and uids stay the same on every server. To reverse: write `uid: '{{ item.uid }}'` and drop its
+   test.
