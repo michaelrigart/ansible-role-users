@@ -38,6 +38,8 @@ if play "$logs/guard"; then fail "the playbook ran without the marker file"; fi
 grep -q 'only runs in a container' "$logs/guard" || fail "the guard did not stop the playbook"
 if play "$logs/later" "${later[@]}"; then fail "the second play ran without the marker file"; fi
 if play "$logs/probe" "${later[@]}" -e "$probe"; then fail "the first play ran without the marker file"; fi
+grep -q "'docker_marker' is undefined" "$logs/later" || fail "the second play failed for another reason"
+grep -q "'docker_marker' is undefined" "$logs/probe" || fail "the first play failed for another reason"
 if getent group | grep -E '^test-(full|probe):'; then fail "accounts were created without the marker file"; fi
 mv /.dockerenv.hidden /.dockerenv
 
@@ -48,6 +50,11 @@ if sed -n '/^PLAY \[Run the role without/,/^PLAY \[Manage/p' "$logs/first" | gre
   fail "the role changed something without variables"
 fi
 grep -q 'changed=0 ' "$logs/second" || fail "the second run changed something"
+
+useradd -m test-single
+play "$logs/single" -e users_deleted=test-single
+if getent passwd test-single; then fail "a single name in users_deleted was not removed"; fi
+
 if grep -F 'DEPRECATION WARNING' "$logs/first" "$logs/second"; then fail "deprecation warning"; fi
 if grep -qF "\$6\$" "$logs/first" "$logs/second"; then fail "a password hash is in the output"; fi
 
