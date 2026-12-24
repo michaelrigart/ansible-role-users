@@ -1,52 +1,60 @@
 ---
 
-- name: create groups
-  group:
+- name: Create groups
+  ansible.builtin.group:
     name: '{{ item.groupname }}'
     gid: '{{ item.gid }}'
   with_items: '{{ users_groups_available | default([]) }}'
 
-- name: create groups for users
-  group:
+- name: Create groups for users
+  ansible.builtin.group:
     name: '{{ item.username }}'
     gid: '{{ item.uid }}'
   with_items: '{{ users_available | default([]) }}'
+  loop_control:
+    label: '{{ item.username }}'
 
-- name: create users
-  user:
+- name: Create users
+  ansible.builtin.user:
     name: '{{ item.username }}'
     group: '{{ item.username }}'
-    groups: '{{ item.groups|join(",") }}'
+    groups: '{{ item.groups | join(",") }}'
     shell: '{{ item.shell }}'
     comment: '{{ item.name }}'
     uid: '{{ item.uid if item.uid }}'
-    createhome: '{{ item.createhomedir }}'
+    create_home: '{{ item.createhomedir }}'
     password: '{{ item.password }}'
     update_password: '{{ item.update_password }}'
   with_items: '{{ users_available | default([]) }}'
+  loop_control:
+    label: '{{ item.username }}'
 
-- name: set authorized_keys for users
-  authorized_key:
+- name: Set authorized_keys for users
+  ansible.posix.authorized_key:
     user: '{{ item.username }}'
-    key: '{{ lookup("file", "../files/" + item.username + ".pub") }}'
+    key: '{{ lookup("ansible.builtin.file", "../files/" + item.username + ".pub") }}'
   with_items: '{{ users_available | default([]) }}'
-  when: item.createhomedir and item.upload_key
+  loop_control:
+    label: '{{ item.username }}'
+  when:
+    - item.createhomedir | bool
+    - item.upload_key | bool
 
-- name: remove users
-  user:
+- name: Remove users
+  ansible.builtin.user:
     name: '{{ item }}'
     state: absent
-    remove: yes
+    remove: true
   with_items: '{{ users_deleted | default([]) }}'
 
-- name: remove groups for users
-  group:
+- name: Remove groups for users
+  ansible.builtin.group:
     name: '{{ item }}'
     state: absent
   with_items: '{{ users_deleted | default([]) }}'
 
-- name: remove groups
-  group:
+- name: Remove groups
+  ansible.builtin.group:
     name: '{{ item }}'
     state: absent
   with_items: '{{ users_groups_deleted | default([]) }}'

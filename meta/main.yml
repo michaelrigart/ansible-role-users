@@ -1,24 +1,19 @@
 ---
 galaxy_info:
+  namespace: michaelrigart
+  role_name: users
   author: Michaël Rigart
   description: An ansible role for managing users and groups
   company: Netronix.be
   license: GPLv3
-  min_ansible_version: 2.2
+  min_ansible_version: "2.21"
   platforms:
     - name: Ubuntu
       versions:
-        - all
+        - noble
     - name: Debian
       versions:
-        - all
-    - name: EL
-      versions:
-        - all
-    - name: Fedora
-      versions:
-        - all
-  categories:
+        - trixie
+  galaxy_tags:
     - system
 dependencies: []
-

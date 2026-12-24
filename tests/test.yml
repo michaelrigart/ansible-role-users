@@ -1,3 +1,100 @@
-- hosts: all
+---
+- name: Run the role without variables
+  hosts: all
+  become: true
+  pre_tasks:
+    - name: Look for the Docker marker file
+      ansible.builtin.stat:
+        path: /.dockerenv
+      register: docker_marker
+
+    - name: Refuse to run outside a container
+      ansible.builtin.assert:
+        that: docker_marker.stat.exists
+        fail_msg: This playbook creates and deletes accounts and only runs in a container.
   roles:
-    - { role: ../../ansible-role-users, become: true }
+    - role: "{{ playbook_dir | dirname }}"
+      when: docker_marker.stat.exists
+
+- name: Manage sample users and groups
+  hosts: all
+  become: true
+  vars:
+    sample_password: $6$testsalt$1h1r9piuFQ5CjndL2LSK97CUse4diZ4yZgJenN0DnVPIq1FSnjck3fQHEMqKruIQvrRmiu6imBAm4K1V0yWaX/
+    users_groups_available:
+      - groupname: test-team
+        gid: 4000
+    users_available:
+      - - username: test-full
+          uid: 4001
+          groups: [test-team]
+          shell: /bin/bash
+          name: Test Full
+          createhomedir: "yes"
+          password: "{{ sample_password }}"
+          update_password: always
+          upload_key: "yes"
+      - username: test-nokey
+        uid: 4002
+        groups: []
+        shell: /bin/bash
+        name: Test Nokey
+        createhomedir: true
+        password: "{{ sample_password }}"
+        update_password: on_create
+        upload_key: false
+      - username: test-nohome
+        uid: 4003
+        groups: []
+        shell: /bin/bash
+        name: Test Nohome
+        createhomedir: "no"
+        password: "{{ sample_password }}"
+        update_password: always
+        upload_key: "yes"
+    users_deleted: [test-gone, test-orphan]
+    users_groups_deleted: test-oldteam
+  roles:
+    - role: "{{ playbook_dir | dirname }}"
+      when: docker_marker.stat.exists
+  post_tasks:
+    - name: Read the account databases
+      ansible.builtin.getent:
+        database: "{{ item }}"
+      loop: [passwd, group, shadow]
+
+    - name: Look up the paths the role manages
+      ansible.builtin.stat:
+        path: "/home/{{ item }}"
+      loop:
+        - test-full
+        - test-nokey
+        - test-nokey/.ssh/authorized_keys
+        - test-nohome
+        - test-gone
+      register: home_paths
+
+    - name: Read the installed key
+      ansible.builtin.slurp:
+        src: /home/test-full/.ssh/authorized_keys
+      register: authorized_keys
+
+    - name: Check the accounts, groups, homes and keys
+      ansible.builtin.assert:
+        that:
+          - >-
+            ansible_facts.getent_passwd['test-full']
+            == ['x', '4001', '4001', 'Test Full', '/home/test-full', '/bin/bash']
+          - ansible_facts.getent_group['test-full'][1] == '4001'
+          - ansible_facts.getent_group['test-team'] == ['x', '4000', 'test-full']
+          - ansible_facts.getent_shadow['test-full'][0] == sample_password
+          - authorized_keys.content | b64decode | trim == lookup('ansible.builtin.file', 'test-full.pub')
+          - "'test-nokey' in ansible_facts.getent_passwd"
+          - "'test-nokey' not in ansible_facts.getent_group['users'][2].split(',')"
+          - ansible_facts.getent_shadow['test-nokey'][0] == '!'
+          - ansible_facts.getent_shadow['test-nohome'][0] == sample_password
+          - "'test-gone' not in ansible_facts.getent_passwd"
+          - "'test-gone' not in ansible_facts.getent_group"
+          - "'test-orphan' not in ansible_facts.getent_group"
+          - "'test-oldteam' not in ansible_facts.getent_group"
+          - home_paths.results | map(attribute='stat.exists') | list == [true, true, false, false, false]
