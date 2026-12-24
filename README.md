@@ -3,6 +3,14 @@ Ansible users Role
 
 An ansible role for managing users and groups.
 
+Requirements
+------------
+
+- Ubuntu 24.04 or Debian 13. These are the systems the role is tested on.
+- ansible-core 2.21 or later.
+- The `ansible.posix` collection. The `ansible` package includes it. With only `ansible-core`, install it with
+  `ansible-galaxy collection install ansible.posix`.
+
 Role Variables
 --------------
 
@@ -13,10 +21,10 @@ users_available: list of dictionaries containing data for user creation
     groups: list of groups the user is member of
     shell: shell for the user
     name: full name of user
-    createhomedir: create a homedir ( yes / no ) . If yes, ssh keys will be uploaded
+    createhomedir: create a homedir ( true / false ). An ssh key is only uploaded if this is true
     password: user password
     update_password: update password ( on_create / always )
-    upload_key: define is ssh key needs to be uploaded ( yes / no )
+    upload_key: define if ssh key needs to be uploaded ( true / false )
 users_deleted: list of users that may be deleted. Provide the username
 users_groups_available: list of dictionaries containing data for group creation
   - groupname: group name
@@ -24,7 +32,7 @@ users_groups_available: list of dictionaries containing data for group creation
 users_groups_deleted: list of groups to be deleted
 ```
 
-When you set upload_key to "yes", make sure the users key is present in the roles file directory. The filename
+When you set upload_key to `true`, make sure the users key is present in the roles file directory. The filename
 needs to be the same as the username with .pub extension.
 
 Example Playbook
@@ -35,6 +43,35 @@ Example Playbook
   roles:
      - { role: MichaelRigart.users, become: true }
 ```
+
+Upgrading
+---------
+
+What changed when the role moved to ansible-core 2.21:
+
+- Only Ubuntu 24.04 and Debian 13 are listed as supported. The tasks do not refuse other systems.
+- ansible-core 2.21 is the declared minimum version.
+- The `ansible.posix` collection must be installed, because the module for SSH keys moved there.
+- A quoted `"no"` for `createhomedir` or `upload_key` now means no. Older Ansible versions read it as yes when
+  deciding whether to upload the SSH key.
+- The output shows the username instead of the full user entry with its password hash. A failed task and `-v` still
+  show the full entry.
+
+Tests
+-----
+
+```sh
+docker run --rm -v "$PWD":/role:ro debian:13 bash /role/tests/run.sh
+docker run --rm -v "$PWD":/role:ro ubuntu:24.04 bash /role/tests/run.sh
+
+pip install -r tests/requirements.txt
+ansible-playbook -i tests/inventory tests/test.yml --syntax-check
+ansible-lint --strict
+```
+
+The first two commands run the role twice in a throwaway container and check the result. All of this also runs on every
+pull request.
+
 License
 -------
 

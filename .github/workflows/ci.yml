@@ -1,0 +1,56 @@
+---
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: Syntax check and lint
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the role
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install Ansible and ansible-lint
+        run: pip install -r tests/requirements.txt
+
+      - name: Check the syntax
+        run: ansible-playbook -i tests/inventory tests/test.yml --syntax-check 2>&1 | tee "$RUNNER_TEMP/syntax.log"
+
+      - name: Lint
+        run: ansible-lint --strict 2>&1 | tee "$RUNNER_TEMP/lint.log"
+
+      - name: Fail on Ansible deprecation warnings
+        run: |
+          if grep -F 'DEPRECATION WARNING' "$RUNNER_TEMP/syntax.log" "$RUNNER_TEMP/lint.log"; then
+            exit 1
+          fi
+
+  role:
+    name: Role on ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:24.04
+          - debian:13
+    steps:
+      - name: Check out the role
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the role twice in a container
+        run: docker run --rm -v "$PWD":/role:ro "${{ matrix.image }}" bash /role/tests/run.sh
