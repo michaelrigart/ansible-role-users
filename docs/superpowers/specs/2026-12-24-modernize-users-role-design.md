@@ -79,12 +79,14 @@ Checked on 2026-12-24 with ansible-core 2.21.3:
 | `when: item.createhomedir and item.upload_key` | both conditions with `\| bool` | accepts quoted `"yes"` and `"no"` |
 | the loop prints the user entry | `loop_control.label` with the username | keeps the password hash out of normal output |
 | `createhome`, `remove: yes` | `create_home`, `remove: true` | current names and booleans |
-| `item.uid if item.uid` | `item.uid` | the task that creates the user's group already fails without a uid |
 
 `with_items` stays. It is not deprecated and `ansible-lint` accepts it. It also accepts a single
 name and lists of lists, and `loop` does neither. The usual replacement, `loop` with `flatten`,
 is dangerous here: it splits `users_deleted: alice` into letters, so the role would delete accounts
 named `a`, `l`, `i`, `c` and `e` with their home directories.
+
+`uid: '{{ item.uid if item.uid }}'` stays. With a blank `uid:` it stops the run, where a plain
+`item.uid` would let the system pick a uid, a different one on each server.
 
 The key lookup keeps its path, `../files/<username>.pub`. Besides the role's `files/` directory it
 finds keys in a few places next to the playbook, and a tidier path would drop some of them.
@@ -117,7 +119,9 @@ Ubuntu `noble` and Debian `trixie`; `categories` becomes `galaxy_tags`.
 | User with `createhomedir: true` and `upload_key: false`, no key file | user and home directory exist; no key looked up or installed |
 | User with `createhomedir: "no"` and `upload_key: "yes"`, quoted, no key file | user exists; no home directory; no key looked up or installed |
 | One of the users sits in a nested list | created like the others |
-| Existing user in `users_deleted`, given as a list and as a plain string | user, home directory and group are gone |
+| User with a blank `uid:` | the run stops and the user is not created |
+| Existing user in `users_deleted` | user, home directory and group are gone |
+| A single name in `users_deleted`, given as a plain string | user is gone |
 | Existing group in `users_groups_deleted`, given as a plain string | group is gone |
 | Second run | `changed=0` |
 | Playbook started where `/.dockerenv` is missing | stops before the role changes anything |
@@ -161,3 +165,12 @@ installed, `true`/`false` in the examples, the test command and these changes:
   the tests cover nested lists, a single name and quoted booleans, and the README names each change.
 - **The test creates or deletes accounts on a real machine.** The playbook and `tests/run.sh` each
   refuse to run outside a container, and every sample name starts with `test-`.
+
+## Decisions made without you
+
+1. **The uid expression stays as it was** (Tasks). The signed spec replaced `item.uid if item.uid` with
+   `item.uid`, because creating the user's group already fails without a uid. That is true for a
+   missing or empty-string uid, but not for a blank `uid:`: the final review found, and a container
+   run confirmed, that the new form then creates the account with uid 1000. Options: keep the old
+   expression, or name the new behaviour in the README. Kept, because it preserves behaviour and
+   uids stay the same on every server. To reverse: write `uid: '{{ item.uid }}'` and drop its test.
