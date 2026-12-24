@@ -74,9 +74,9 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
 
   The guard is a `pre_tasks` pair in play 1, which runs first: `stat` on `/.dockerenv`, registered as
   `docker_marker`, then `assert` that it exists, with `fail_msg: This playbook creates and deletes
-  accounts and only runs in a container.` In play 2 the role also has
+  accounts and only runs in a container.` In both plays the role also has
   `when: docker_marker.stat.exists`, so skipping the guard with `--start-at-task` leaves the variable
-  undefined and the first task fails.
+  undefined and the first task with something to do fails.
 
   `post_tasks` of play 2 read `passwd`, `group` and `shadow` with `getent`, `stat` the paths and
   `slurp` the key file, then assert:
@@ -101,16 +101,19 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
   `/home/test-nokey/.ssh/authorized_keys`, `/home/test-nohome` and `/home/test-gone` do not.
 
 - [ ] **Step 4: Write `tests/run.sh`** (`bash`, `set -euo pipefail`). In this order:
-  1. Exit 1 with a message on stderr when `/.dockerenv` is missing.
+  1. Exit 1 with a message on stderr when `/.dockerenv` is missing, then change to the directory
+     above the script's own, because a container starts in `/`.
   2. Install `python3-venv` with apt, create a virtual environment and
      `pip install -c tests/requirements.txt ansible`.
   3. Create the group `test-oldteam`, the user `test-gone` with a home directory, the group
      `test-orphan` without a user, and the user `test-nokey` with uid 4002, no home directory and the
      extra group `users`. `test-orphan` proves the task that removes the groups of deleted users:
      deleting `test-gone` also deletes its own group.
-  4. Move `/.dockerenv` away and run the playbook, once as it is and once with
-     `--start-at-task '*Create groups for users'`. Both must fail, the first with the guard's message,
-     and the group `test-full` must not exist. Move the file back.
+  4. Move `/.dockerenv` away and run the playbook three times: as it is; with
+     `--start-at-task '*[Cc]reate groups for users'`, which reaches play 2; and with that option plus
+     an extra variable `users_available` holding one user `test-probe`, which makes play 1 act. All
+     three must fail, the first with the guard's message, and the groups `test-full` and `test-probe`
+     must not exist. Move the file back.
   5. Run the playbook twice with `-i tests/inventory -c local`, showing and logging stdout and stderr
      together. Both runs must succeed and the second must report `changed=0`. In the first log, the
      play `Run the role without variables` must have no `changed:` line.
@@ -131,9 +134,9 @@ only when every check passes; `tests/requirements.txt` with both Python pins.
 - [ ] **Step 8: Check that each test can fail.** One at a time, undo and restore: the
   `item.upload_key` condition (`test-nokey` asks for a missing key file), the `item.createhomedir`
   condition (`test-nohome` does), a `label` (the hash check fails), the task `Remove groups for
-  users` (`test-orphan` stays), the guard's `assert` and the role's `when` (step 4.4 fails). Also add
-  a task that uses the old fact variable `ansible_hostname`: the deprecation check must fail. One
-  image is enough.
+  users` (`test-orphan` stays), the guard's `assert` and the role's `when` in each play (step 4.4
+  fails). Also add a task that uses the old fact variable `ansible_hostname`: the deprecation check
+  must fail. One image is enough.
 
 - [ ] **Step 9: Commit** as `Use current Ansible syntax and test the role in containers`.
 
