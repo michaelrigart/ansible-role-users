@@ -1,7 +1,8 @@
 # Modernize the users role
 
 **Status:** In progress
-**Sign-off:** pending
+**Sign-off:** Michael, 2026-12-24, in the line's pane: "I follow your recommendations", in answer to
+"Do you sign this spec as written?"
 **Size:** about 150 lines of non-test code (`tasks/main.yml`, `meta/main.yml`, one workflow),
 plus about 100 lines of tests. The estimate rests on a throwaway prototype of the tasks and
 metadata.
