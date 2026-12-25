@@ -23,7 +23,8 @@ in `michaelrigart/ansible-role-aliases`, step 5, signed in commit `609a894`
   `cryptography==50.0.2`. No other dependency.
 - `tasks` does not change. A fault in the role itself is parked for Michael.
 - Every YAML file directly in `tests/` is a playbook. `tests/test.yml` is the only one, so nothing moves.
-- One test container at a time, named `users-role-test-…` when started by hand. No tag is pushed.
+- The role tests run on GitHub only, on the pull request. Locally run only the checks that need no
+  container. No tag is pushed.
 
 ## What is special here
 
@@ -40,7 +41,7 @@ in `michaelrigart/ansible-role-aliases`, step 5, signed in commit `609a894`
 
 ## Review focus
 
-1. A check that fails inside the container: `run.sh` exits non-zero on the host (Task 2).
+1. A check that fails inside the container: the `role` jobs and `ci` turn red (Task 4).
 2. A mistake that only a rule outside the shared profile reports: `run.sh` fails before it starts a
    container (Task 2).
 3. `run.sh` without an image: usage and non-zero, no container (Task 2).
@@ -75,14 +76,15 @@ the lint without a profile and every check in a fresh container of that image pa
 - [ ] **Step 2:** Write `tests/run.sh` like the one in aliases: `docker run --rm`, the role mounted
   read-only at `/role`, running `/role/tests/cases.sh`. Before that line it runs
   `ansible-lint -c /dev/null --offline --strict`.
-- [ ] **Step 3:** Run it for `ubuntu:24.04` and `debian:13`: both end with `PASS`, exit 0.
-- [ ] **Step 4:** In `tests/test.yml`, expect uid `4999` instead of `4001` for the group `test-full`:
-  `run.sh debian:13` exits non-zero at the task `Check the accounts, groups, homes and keys`. Restore it.
-- [ ] **Step 5:** Add `bogus: 1` to the task `Remove groups` in `tasks/main.yml`: `tests/lint.sh` passes,
-  and `run.sh debian:13` exits non-zero with `args[module]` before a container starts. Restore it.
-- [ ] **Step 6:** `tests/run.sh` without an argument prints the usage and exits non-zero.
+- [ ] **Step 3:** With a stand-in `docker` first on the `PATH` that prints its arguments,
+  `tests/run.sh debian:13` lints and then calls
+  `docker run --rm -v <checkout>:/role:ro debian:13 /role/tests/cases.sh`, exit 0. With a stand-in that
+  exits 1, it exits non-zero.
+- [ ] **Step 4:** Add `bogus: 1` to the task `Remove groups` in `tasks/main.yml`: `tests/lint.sh` passes,
+  and `run.sh debian:13` exits non-zero with `args[module]` without calling the stand-in. Restore it.
+- [ ] **Step 5:** `tests/run.sh` without an argument prints the usage and exits non-zero.
   `tests/cases.sh` on the Mac prints `only runs in a container` and exits non-zero.
-- [ ] **Step 7:** Commit both tasks: `Run the standard CI and publish from a version tag`
+- [ ] **Step 6:** Commit both tasks: `Run the standard CI and publish from a version tag`
 
 ## Task 3: README and metadata
 
@@ -107,8 +109,12 @@ the lint without a profile and every check in a fresh container of that image pa
 - [ ] **Step 1:** Right before the pre-merge review, compare the three files with aliases again, and copy
   them again if they changed.
 - [ ] **Step 2:** Push the branch and open the PR, with the table below and a link to the spec. `lint`, both
-  `role` jobs and `ci` are green; `publish` is skipped.
-- [ ] **Step 3:** The PR stays on hold until aliases `v1.0.0` is published and the three files still match.
+  `role` jobs and `ci` are green; `publish` is skipped. The PR says that the role tests ran on GitHub only.
+- [ ] **Step 3:** Push one commit that expects uid `4999` instead of `4001` for the group `test-full` in
+  `tests/test.yml`. Both `role` jobs fail at the task `Check the accounts, groups, homes and keys`, and
+  `ci` is red, not skipped. Then put the branch back on the reviewed head with `--force-with-lease`, and
+  wait for green.
+- [ ] **Step 4:** The PR stays on hold until aliases `v1.0.0` is published and the three files still match.
 
 ## Old and new
 
