@@ -13,7 +13,7 @@ inside the container; it becomes `tests/cases.sh`, and a new `tests/run.sh` star
 **Spec:** [One standard CI and Galaxy release for the 26 roles](https://github.com/michaelrigart/ansible-role-aliases/blob/609a894b6ab9e0be755699931f11b58093425dab/docs/superpowers/specs/2026-12-25-standard-ci-design.md)
 in `michaelrigart/ansible-role-aliases`, step 5, signed in commit `609a894`
 
-**Status:** In progress
+**Status:** Implemented by the pull request from `feat/standard-ci`; Task 4 runs on that pull request
 
 ## Global constraints
 
@@ -55,10 +55,10 @@ in `michaelrigart/ansible-role-aliases`, step 5, signed in commit `609a894`
 **Files:** create `.ansible-lint`, `tests/lint.sh` (mode 755); replace `.github/workflows/ci.yml`; modify
 `tests/requirements.txt`
 
-- [ ] **Step 1:** Copy the three files from aliases and put the four pins in `tests/requirements.txt`, one
+- [x] **Step 1:** Copy the three files from aliases and put the four pins in `tests/requirements.txt`, one
   per line, in alphabetical order.
-- [ ] **Step 2:** `git hash-object` of each copied file equals its blob id in aliases.
-- [ ] **Step 3:** With the pins installed, `tests/lint.sh` exits 0 and prints
+- [x] **Step 2:** `git hash-object` of each copied file equals its blob id in aliases.
+- [x] **Step 3:** With the pins installed, `tests/lint.sh` exits 0 and prints
   `Profile 'production' was required, and it passed`. With a task without a name in `tasks/main.yml` it
   exits non-zero. Restore it.
 
@@ -74,23 +74,23 @@ The commit waits for Task 2, because the new workflow calls `tests/run.sh` with 
 today's lint and every check in a fresh container of that image pass. Without an image it prints
 `usage: tests/run.sh <image>` and fails.
 
-- [ ] **Step 1:** Rename. `cases.sh` keeps its content byte for byte.
-- [ ] **Step 2:** Write `tests/run.sh` like the one in aliases: `docker run --rm`, the role mounted
+- [x] **Step 1:** Rename. `cases.sh` keeps its content byte for byte.
+- [x] **Step 2:** Write `tests/run.sh` like the one in aliases: `docker run --rm`, the role mounted
   read-only at `/role`, running `/role/tests/cases.sh`. Before that line it runs
   `ansible-lint -c /dev/null --strict`, writes the output to the terminal and to a temporary log that is
   removed on exit, and exits 1 with `FAILED: a deprecation warning` on stderr when the log holds
   `DEPRECATION WARNING`.
-- [ ] **Step 3:** With a stand-in `docker` first on the `PATH` that prints its arguments,
+- [x] **Step 3:** With a stand-in `docker` first on the `PATH` that prints its arguments,
   `tests/run.sh debian:13` lints and then calls
   `docker run --rm -v <checkout>:/role:ro debian:13 /role/tests/cases.sh`, exit 0. With a stand-in that
   exits 1, it exits non-zero.
-- [ ] **Step 4:** Add `bogus: 1` to the task `Remove groups` in `tasks/main.yml`: `tests/lint.sh` passes,
+- [x] **Step 4:** Add `bogus: 1` to the task `Remove groups` in `tasks/main.yml`: `tests/lint.sh` passes,
   and `run.sh debian:13` exits non-zero with `args[module]` without calling the stand-in. Restore it.
   With a stand-in `ansible-lint` that prints `[DEPRECATION WARNING]: x` and exits 0, `run.sh` exits 1 with
   the `FAILED` line, also without calling `docker`.
-- [ ] **Step 5:** `tests/run.sh` without an argument prints the usage and exits non-zero.
+- [x] **Step 5:** `tests/run.sh` without an argument prints the usage and exits non-zero.
   `tests/cases.sh` on the Mac prints `only runs in a container` and exits non-zero.
-- [ ] **Step 6:** Commit both tasks: `Run the standard CI and publish from a version tag`
+- [x] **Step 6:** Commit both tasks: `Run the standard CI and publish from a version tag`
 
 ## Task 3: README and metadata
 
@@ -98,15 +98,15 @@ today's lint and every check in a fresh container of that image pass. Without an
 
 **Files:** modify `README.md`
 
-- [ ] **Step 1:** Use `michaelrigart.users` in the example playbook. Under Tests, replace the commands with
+- [x] **Step 1:** Use `michaelrigart.users` in the example playbook. Under Tests, replace the commands with
   `pip install -r tests/requirements.txt`, `tests/lint.sh`, `tests/run.sh ubuntu:24.04` and
   `tests/run.sh debian:13`, and say that `run.sh` needs Docker, that it also lints with the rules
   the shared profile leaves out, and that all of it runs on every pull request, on pushes to `main` and on
   version tags.
-- [ ] **Step 2:** `MichaelRigart.` appears nowhere in `README.md`, `meta` or `tests`.
-- [ ] **Step 3:** Galaxy's importer 0.4.45, in scratch, loads the role without an error: name `users`,
+- [x] **Step 2:** `MichaelRigart.` appears nowhere in `README.md`, `meta` or `tests`.
+- [x] **Step 3:** Galaxy's importer 0.4.45, in scratch, loads the role without an error: name `users`,
   namespace `michaelrigart`.
-- [ ] **Step 4:** Commit: `Use the new role name and test commands in the README`
+- [x] **Step 4:** Commit: `Use the new role name and test commands in the README`
 
 ## Task 4: On GitHub
 
