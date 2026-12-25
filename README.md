@@ -41,7 +41,7 @@ Example Playbook
 ```yaml
 - hosts: servers
   roles:
-     - { role: MichaelRigart.users, become: true }
+     - { role: michaelrigart.users, become: true }
 ```
 
 Upgrading
@@ -61,16 +61,16 @@ Tests
 -----
 
 ```sh
-docker run --rm -v "$PWD":/role:ro debian:13 bash /role/tests/run.sh
-docker run --rm -v "$PWD":/role:ro ubuntu:24.04 bash /role/tests/run.sh
-
 pip install -r tests/requirements.txt
-ansible-playbook -i tests/inventory tests/test.yml --syntax-check
-ansible-lint --strict
+tests/lint.sh
+tests/run.sh ubuntu:24.04
+tests/run.sh debian:13
 ```
 
-The first two commands run the role twice in a throwaway container and check the result. All of this also runs on every
-pull request.
+`tests/lint.sh` checks the syntax and runs `ansible-lint`. `tests/run.sh` needs Docker. It lints once more
+with all default rules, because the `production` profile leaves some out, then runs the role twice in a throwaway
+container and checks the result.
+All of this also runs on every pull request, on pushes to `main` and on version tags.
 
 License
 -------
