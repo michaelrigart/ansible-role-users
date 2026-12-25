@@ -35,9 +35,10 @@ in `michaelrigart/ansible-role-aliases`, step 5, signed in commit `609a894`
   without `/.dockerenv`, and so does the playbook.
 - **Today's lint stays too.** This role has no `.ansible-lint` today, so its lint applies every default
   rule. The shared profile `production` leaves out five of them: `args` (a wrong argument to a module),
-  `complexity`, `event-query`, `loop-var-prefix` and `run-once`. `tests/run.sh` therefore first runs
-  `ansible-lint -c /dev/null --offline --strict`, which is today's lint. That line can go once the shared
-  file turns the five rules on; that is a question for aliases and is parked for Michael.
+  `complexity`, `event-query`, `loop-var-prefix` and `run-once`. `tests/run.sh` therefore first does
+  today's lint step: `ansible-lint --strict` with `-c /dev/null`, so that it ignores the shared settings,
+  and the search for deprecation warnings in its output. Those lines can go once the shared file turns the
+  five rules on; that is a question for aliases and is parked for Michael.
 
 ## Review focus
 
@@ -70,18 +71,23 @@ The commit waits for Task 2, because the new workflow calls `tests/run.sh` with 
 **Files:** rename `tests/run.sh` to `tests/cases.sh` with `git mv`; create `tests/run.sh` (mode 755)
 
 **Interfaces:** produces `tests/run.sh <image>`, run on the host with the pins installed, exit 0 only when
-the lint without a profile and every check in a fresh container of that image pass. Without an image it prints `usage: tests/run.sh <image>` and fails.
+today's lint and every check in a fresh container of that image pass. Without an image it prints
+`usage: tests/run.sh <image>` and fails.
 
 - [ ] **Step 1:** Rename. `cases.sh` keeps its content byte for byte.
 - [ ] **Step 2:** Write `tests/run.sh` like the one in aliases: `docker run --rm`, the role mounted
   read-only at `/role`, running `/role/tests/cases.sh`. Before that line it runs
-  `ansible-lint -c /dev/null --offline --strict`.
+  `ansible-lint -c /dev/null --strict`, writes the output to the terminal and to a temporary log that is
+  removed on exit, and exits 1 with `FAILED: a deprecation warning` on stderr when the log holds
+  `DEPRECATION WARNING`.
 - [ ] **Step 3:** With a stand-in `docker` first on the `PATH` that prints its arguments,
   `tests/run.sh debian:13` lints and then calls
   `docker run --rm -v <checkout>:/role:ro debian:13 /role/tests/cases.sh`, exit 0. With a stand-in that
   exits 1, it exits non-zero.
 - [ ] **Step 4:** Add `bogus: 1` to the task `Remove groups` in `tasks/main.yml`: `tests/lint.sh` passes,
   and `run.sh debian:13` exits non-zero with `args[module]` without calling the stand-in. Restore it.
+  With a stand-in `ansible-lint` that prints `[DEPRECATION WARNING]: x` and exits 0, `run.sh` exits 1 with
+  the `FAILED` line, also without calling `docker`.
 - [ ] **Step 5:** `tests/run.sh` without an argument prints the usage and exits non-zero.
   `tests/cases.sh` on the Mac prints `only runs in a container` and exits non-zero.
 - [ ] **Step 6:** Commit both tasks: `Run the standard CI and publish from a version tag`
@@ -122,7 +128,7 @@ the lint without a profile and every check in a fresh container of that image pa
 |---|---|
 | Syntax check of `tests/test.yml` | `tests/lint.sh`, every playbook in `tests/` |
 | `ansible-lint --strict`, all default rules | the same command in `tests/run.sh`, and the shared settings in `tests/lint.sh` |
-| No deprecation warning in either | `tests/lint.sh` |
+| No deprecation warning in either | `tests/lint.sh`, and `tests/run.sh` for the lint it runs |
 | `tests/run.sh` in `ubuntu:24.04` and `debian:13` | `tests/cases.sh`, unchanged, started by `tests/run.sh` |
 | On pull requests | the same, and on pushes to `main` and version tags |
 | ansible 14.2.0 | ansible 14.7.0 with ansible-core 2.21.7 |
