@@ -36,9 +36,10 @@ in `michaelrigart/ansible-role-aliases`, step 5, signed in commit `609a894`
 - **Today's lint stays too.** This role has no `.ansible-lint` today, so its lint applies every default
   rule. The shared profile `production` leaves out five of them: `args` (a wrong argument to a module),
   `complexity`, `event-query`, `loop-var-prefix` and `run-once`. `tests/run.sh` therefore first does
-  today's lint step: `ansible-lint --strict` with `-c /dev/null`, so that it ignores the shared settings,
-  and the search for deprecation warnings in its output. Those lines can go once the shared file turns the
-  five rules on; that is a question for aliases and is parked for Michael.
+  today's lint step for each image: `ansible-lint --strict`, offline and with `--config-file /dev/null`, so
+  that it ignores the shared settings, and the search for deprecation warnings in its output. This is
+  [decision 2 of the spec](https://github.com/michaelrigart/ansible-role-aliases/blob/feat/standard-ci-2/docs/superpowers/specs/2026-12-25-standard-ci-design.md#decisions-made-without-you),
+  which covers the twelve roles that were linted without a profile.
 
 ## Review focus
 
@@ -77,9 +78,9 @@ today's lint and every check in a fresh container of that image pass. Without an
 - [x] **Step 1:** Rename. `cases.sh` keeps its content byte for byte.
 - [x] **Step 2:** Write `tests/run.sh` like the one in aliases: `docker run --rm`, the role mounted
   read-only at `/role`, running `/role/tests/cases.sh`. Before that line it runs
-  `ansible-lint -c /dev/null --strict`, writes the output to the terminal and to a temporary log that is
-  removed on exit, and exits 1 with `FAILED: a deprecation warning` on stderr when the log holds
-  `DEPRECATION WARNING`.
+  `ANSIBLE_DEPRECATION_WARNINGS=true ansible-lint --strict --offline --config-file /dev/null`, writes the
+  output to the terminal and to a temporary log that is removed on exit, and exits 1 with
+  `FAILED: a deprecation warning` on stderr when the log matches the pattern of `tests/lint.sh`.
 - [x] **Step 3:** With a stand-in `docker` first on the `PATH` that prints its arguments,
   `tests/run.sh debian:13` lints and then calls
   `docker run --rm -v <checkout>:/role:ro debian:13 /role/tests/cases.sh`, exit 0. With a stand-in that
@@ -127,7 +128,7 @@ today's lint and every check in a fresh container of that image pass. Without an
 | Today | Where it runs now |
 |---|---|
 | Syntax check of `tests/test.yml` | `tests/lint.sh`, every playbook in `tests/` |
-| `ansible-lint --strict`, all default rules | the same command in `tests/run.sh`, and the shared settings in `tests/lint.sh` |
+| `ansible-lint --strict` without a profile, so all default rules | the same in `tests/run.sh`, offline, and the shared settings in `tests/lint.sh` |
 | No deprecation warning in either | `tests/lint.sh`, and `tests/run.sh` for the lint it runs |
 | `tests/run.sh` in `ubuntu:24.04` and `debian:13` | `tests/cases.sh`, unchanged, started by `tests/run.sh` |
 | On pull requests | the same, and on pushes to `main` and version tags |

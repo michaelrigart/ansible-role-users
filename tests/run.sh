@@ -10,8 +10,8 @@ fi
 log=$(mktemp "${TMPDIR:-/tmp}/run.XXXXXX")
 trap 'rm -f "$log"' EXIT
 
-ansible-lint -c /dev/null --strict 2>&1 | tee "$log"
-if grep -F 'DEPRECATION WARNING' "$log"; then
+ANSIBLE_DEPRECATION_WARNINGS=true ansible-lint --strict --offline --config-file /dev/null 2>&1 | tee "$log"
+if grep -Ei 'deprecat(ion ?warning|ed\])' "$log"; then
   echo 'FAILED: a deprecation warning' >&2
   exit 1
 fi
