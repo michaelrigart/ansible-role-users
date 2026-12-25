@@ -32,14 +32,17 @@ in `michaelrigart/ansible-role-aliases`, step 5, signed in commit `609a894`
 - **`namespace` is already right.** `meta/main.yml` has `namespace: michaelrigart` and does not change.
 - **The container guard stays.** `cases.sh` creates and deletes accounts, so it keeps refusing to run
   without `/.dockerenv`, and so does the playbook.
-- **One lint rule moves.** This role has no `.ansible-lint` today, so its lint also applies the rule `args`,
-  which is not in the `production` profile: a wrong argument to a module. The test runs every task of the
-  role, so such a mistake fails `tests/run.sh` instead. Task 2 proves it.
+- **Today's lint stays too.** This role has no `.ansible-lint` today, so its lint applies every default
+  rule. The shared profile `production` leaves out five of them: `args` (a wrong argument to a module),
+  `complexity`, `event-query`, `loop-var-prefix` and `run-once`. `tests/run.sh` therefore first runs
+  `ansible-lint -c /dev/null --offline --strict`, which is today's lint. That line can go once the shared
+  file turns the five rules on; that is a question for aliases and is parked for Michael.
 
 ## Review focus
 
 1. A check that fails inside the container: `run.sh` exits non-zero on the host (Task 2).
-2. A wrong module argument in the role, which the shared lint accepts: `run.sh` fails (Task 2).
+2. A mistake that only a rule outside the shared profile reports: `run.sh` fails before it starts a
+   container (Task 2).
 3. `run.sh` without an image: usage and non-zero, no container (Task 2).
 4. `cases.sh` started on a real machine: it refuses before it changes anything (Task 2).
 
@@ -65,17 +68,18 @@ The commit waits for Task 2, because the new workflow calls `tests/run.sh` with 
 
 **Files:** rename `tests/run.sh` to `tests/cases.sh` with `git mv`; create `tests/run.sh` (mode 755)
 
-**Interfaces:** produces `tests/run.sh <image>`, run on the host, exit 0 only when every check passes in a
-fresh container of that image. Without an image it prints `usage: tests/run.sh <image>` and fails.
+**Interfaces:** produces `tests/run.sh <image>`, run on the host with the pins installed, exit 0 only when
+the lint without a profile and every check in a fresh container of that image pass. Without an image it prints `usage: tests/run.sh <image>` and fails.
 
 - [ ] **Step 1:** Rename. `cases.sh` keeps its content byte for byte.
 - [ ] **Step 2:** Write `tests/run.sh` like the one in aliases: `docker run --rm`, the role mounted
-  read-only at `/role`, running `/role/tests/cases.sh`.
+  read-only at `/role`, running `/role/tests/cases.sh`. Before that line it runs
+  `ansible-lint -c /dev/null --offline --strict`.
 - [ ] **Step 3:** Run it for `ubuntu:24.04` and `debian:13`: both end with `PASS`, exit 0.
 - [ ] **Step 4:** In `tests/test.yml`, expect uid `4999` instead of `4001` for the group `test-full`:
   `run.sh debian:13` exits non-zero at the task `Check the accounts, groups, homes and keys`. Restore it.
-- [ ] **Step 5:** Add `bogus: 1` to the task `Remove groups` in `tasks/main.yml`: `run.sh debian:13` exits
-  non-zero with `Unsupported parameters`. Restore it.
+- [ ] **Step 5:** Add `bogus: 1` to the task `Remove groups` in `tasks/main.yml`: `tests/lint.sh` passes,
+  and `run.sh debian:13` exits non-zero with `args[module]` before a container starts. Restore it.
 - [ ] **Step 6:** `tests/run.sh` without an argument prints the usage and exits non-zero.
   `tests/cases.sh` on the Mac prints `only runs in a container` and exits non-zero.
 - [ ] **Step 7:** Commit both tasks: `Run the standard CI and publish from a version tag`
@@ -88,8 +92,9 @@ fresh container of that image. Without an image it prints `usage: tests/run.sh <
 
 - [ ] **Step 1:** Use `michaelrigart.users` in the example playbook. Under Tests, replace the commands with
   `pip install -r tests/requirements.txt`, `tests/lint.sh`, `tests/run.sh ubuntu:24.04` and
-  `tests/run.sh debian:13`, and say that `run.sh` needs Docker and that all of it runs on every pull
-  request, on pushes to `main` and on version tags.
+  `tests/run.sh debian:13`, and say that `run.sh` needs Docker, that it also lints with the rules
+  the shared profile leaves out, and that all of it runs on every pull request, on pushes to `main` and on
+  version tags.
 - [ ] **Step 2:** `MichaelRigart.` appears nowhere in `README.md`, `meta` or `tests`.
 - [ ] **Step 3:** Galaxy's importer 0.4.45, in scratch, loads the role without an error: name `users`,
   namespace `michaelrigart`.
@@ -110,9 +115,7 @@ fresh container of that image. Without an image it prints `usage: tests/run.sh <
 | Today | Where it runs now |
 |---|---|
 | Syntax check of `tests/test.yml` | `tests/lint.sh`, every playbook in `tests/` |
-| `ansible-lint --strict`, without a profile | `tests/lint.sh`, strict, with the profile `production` |
-| its rule `args`: wrong module arguments | `tests/cases.sh`, which runs every task of the role |
-| its rules `complexity`, `event-query`, `loop-var-prefix` and `run-once` | nowhere: they cannot report anything here (7 tasks, no blocks, no `run_once`, no custom loop variable, no event rules) |
+| `ansible-lint --strict`, all default rules | the same command in `tests/run.sh`, and the shared settings in `tests/lint.sh` |
 | No deprecation warning in either | `tests/lint.sh` |
 | `tests/run.sh` in `ubuntu:24.04` and `debian:13` | `tests/cases.sh`, unchanged, started by `tests/run.sh` |
 | On pull requests | the same, and on pushes to `main` and version tags |
